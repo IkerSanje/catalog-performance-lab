@@ -3,6 +3,8 @@ package com.example.catalog_performance_lab.infraestructure.persistence;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,14 +26,14 @@ public class ProductRepositoryAdapter implements ProductRepository {
         return jpaProductRepository.findById(id).map(this::toDomain);
     }
 
-    @Override
-    public List<Product> findByCategory(Long categoryId) {
-        return jpaProductRepository.findByCategory_Id(categoryId).stream()
-                .map(this::toDomain)
-                .toList();
-    }
-
     private Product toDomain(ProductEntity entity) {
         return new Product(entity.getId(), entity.getName(), entity.getCategory().getId());
+    }
+
+    @Override
+    public List<Product> findByCategory_Id(Long categoryId, int page, int size) {
+        return jpaProductRepository.findByCategory_Id(categoryId, PageRequest.of(page, size, Sort.by("id")))
+                .getContent().stream()
+                .map(this::toDomain).toList();
     }
 }

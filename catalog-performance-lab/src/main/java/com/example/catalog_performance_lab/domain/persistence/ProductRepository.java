@@ -9,5 +9,5 @@ public interface ProductRepository {
 
     Optional<Product> findById(Long id);
 
-    List<Product> findByCategory(Long categoryId);
+    List<Product> findByCategory_Id(Long categoryId, int page, int size);
 }
