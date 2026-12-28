@@ -1,1 +1,121 @@
-# catalog-performance-lab
+# Catalog Performance Lab
+
+Ejemplo de catalogo con arquitectura hexagonal. El modulo Maven esta en
+`catalog-performance-lab/` y necesita Java 25 y PostgreSQL.
+
+## Puertos, casos de uso y adaptadores
+
+| Pieza | Implementacion | Responsabilidad |
+| --- | --- | --- |
+| Dominio | `domain/model` | Modelos `Product` y `Category`, sin dependencias de Spring o JPA. |
+| Puerto de entrada | `application/port/in/FindProductByIdUseCase` | Define una operacion que la aplicacion ofrece. |
+| Caso de uso | `application/usecase/FindProductByIdService` | Implementa esa operacion usando el puerto de salida. |
+| Puertos de salida | `domain/persistence/ProductRepository` y `CategoryRepository` | Contratos de persistencia que trabajan con modelos del dominio. |
+| Adaptadores de salida | `infraestructure/persistence/*RepositoryAdapter` | Implementan los contratos del dominio, delegan en Spring Data y convierten entidades JPA a modelos. |
+| Repositorios Spring Data | `infraestructure/persistence/Jpa*Repository` | Extienden `JpaRepository` y trabajan exclusivamente con entidades JPA. |
+| Adaptador de entrada | `infraestructure/rest/CatalogController` | Traduce HTTP al puerto de entrada y convierte el resultado en una respuesta HTTP. |
+| Configuracion | `infraestructure/config/UseCaseConfiguration` | Conecta las implementaciones con Spring sin introducir Spring en dominio o aplicacion. |
+
+Los repositorios del dominio **ya son puertos de salida**: no hace falta duplicarlos
+en otra carpeta `port/out`. La ubicacion puede variar; lo importante es que el
+nucleo no conozca JPA ni infraestructura. Una clase adaptadora **implementa** la
+interfaz del dominio (`implements`); la interfaz Spring Data **extiende**
+`JpaRepository` (`extends`), cuya implementacion genera Spring.
+
+El flujo de `findProductById` es:
+
+```text
+GET /catalog/{id}
+  -> CatalogController
+  -> FindProductByIdUseCase          (puerto de entrada)
+  -> FindProductByIdService          (caso de uso)
+  -> ProductRepository               (puerto de salida)
+  -> ProductRepositoryAdapter        (adaptador de salida)
+  -> JpaProductRepository -> PostgreSQL
+```
+
+El servicio solo conoce `ProductRepository`: puede probarse sin base de datos.
+El adaptador convierte `ProductEntity` en `Product` dentro de una transaccion
+de lectura, sin exponer relaciones JPA al controlador. Si no existe el producto,
+el caso de uso devuelve `Optional.empty()` y **el controlador**, no el dominio,
+decide responder `404`.
+
+Operaciones de persistencia implementadas:
+
+- Productos: `findById` y `findByCategory` (por identificador de categoria).
+- Categorias: `findBySlug` y `save` (crea una categoria sin trasladar el ID de
+  entrada y devuelve el modelo con el ID generado por la base de datos; no actualiza).
+
+Por ahora solo esta conectado el caso de uso de busqueda por ID.
+`GET /catalog?category=...` sigue pendiente y no forma parte de este ejemplo.
+
+## Ejecucion
+
+En el devcontainer, PostgreSQL es accesible como `postgresql:5432` y el modulo
+esta montado en `/app`:
+
+```sh
+cd /app
+./mvnw spring-boot:run
+```
+
+Desde el equipo local, con Java 25 y el PostgreSQL de Docker ya iniciado:
+
+```sh
+cd catalog-performance-lab
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/catalog-performance ./mvnw spring-boot:run
+```
+
+Flyway aplica `V1__create_catalog_tables.sql` para crear las tablas en una base
+vacia; Hibernate valida que el esquema coincide con las entidades.
+La migracion no inserta productos. Con un ID existente:
+
+```sh
+curl -i http://localhost:8080/catalog/1
+```
+
+Respuesta `200` de ejemplo:
+
+```json
+{"id":1,"name":"DDD","category_id":3}
+```
+
+Si el ID no existe, la respuesta es `404` sin cuerpo.
+
+## Datos para pruebas de carga
+
+Tras arrancar la aplicacion al menos una vez para que Flyway cree las tablas,
+ejecuta desde la raiz del repositorio:
+
+```sh
+docker compose -f .devcontainer/compose.yaml exec -T postgresql \
+  psql -U demo -d catalog-performance -v ON_ERROR_STOP=1 \
+  < catalog-performance-lab/scripts/sql/seed-catalog.sql
+```
+
+El script, exclusivo de PostgreSQL, crea 100 categorias con slugs
+`k6-category-001` a `k6-category-100` y 100.000 productos, 1.000 por categoria.
+La base de datos genera los IDs: no presupongas que van del 1 al 100.000.
+Al terminar muestra los recuentos por categoria y 10 productos con sus IDs reales
+para probar `GET /catalog/{id}`.
+
+Se puede repetir sin duplicar los datos generados: reconoce las categorias por
+slug y los productos por nombre y categoria. No borra ni actualiza datos existentes;
+los 100.000 productos se suman a los que ya hubiera. Usa los prefijos `k6-category-`
+y `k6-product-` exclusivamente para estos datos.
+La carga bloquea temporalmente las escrituras de ambas tablas; ejecutala antes,
+no durante, las mediciones de k6. Al terminar actualiza las estadisticas del
+planificador con `ANALYZE`, sin agregar indices de optimizacion.
+
+## Pruebas
+
+Desde el modulo Maven (o desde `/app` en el devcontainer):
+
+```sh
+./mvnw test
+```
+
+Las pruebas usan H2 en modo PostgreSQL, ejecutan la migracion de Flyway y no
+necesitan ni modifican PostgreSQL. Cubren el caso de uso, la persistencia de
+productos/categorias y las respuestas HTTP `200` y `404`. H2 no sustituye una
+comprobacion de compatibilidad con PostgreSQL en un entorno de integracion.
