@@ -42,12 +42,16 @@ decide responder `404`.
 
 Operaciones de persistencia implementadas:
 
-- Productos: `findById` y `findByCategory` (por identificador de categoria).
+- Productos: `findById` y `findByCategory_Id` (por identificador de categoria,
+  numero de pagina y tamano).
 - Categorias: `findBySlug` y `save` (crea una categoria sin trasladar el ID de
   entrada y devuelve el modelo con el ID generado por la base de datos; no actualiza).
 
-Por ahora solo esta conectado el caso de uso de busqueda por ID.
-`GET /catalog?category=...` sigue pendiente y no forma parte de este ejemplo.
+La busqueda por categoria usa `GET /catalog?category=books&page=0&size=20`:
+por defecto devuelve 20 productos, con un maximo de 100 y ordenados por ID.
+Si la categoria no existe devuelve `404`; si no tiene productos devuelve `[]`.
+Los puertos reciben numeros de pagina y tamano sin depender de Spring Data; el
+adaptador JPA construye el `PageRequest` justo antes de consultar la base.
 
 ## Ejecucion
 
@@ -115,7 +119,6 @@ Desde el modulo Maven (o desde `/app` en el devcontainer):
 ./mvnw test
 ```
 
-Las pruebas usan H2 en modo PostgreSQL, ejecutan la migracion de Flyway y no
-necesitan ni modifican PostgreSQL. Cubren el caso de uso, la persistencia de
-productos/categorias y las respuestas HTTP `200` y `404`. H2 no sustituye una
-comprobacion de compatibilidad con PostgreSQL en un entorno de integracion.
+Las pruebas usan H2 en modo PostgreSQL para comprobar la paginacion, ejecutan
+la migracion de Flyway y no necesitan ni modifican PostgreSQL. H2 no sustituye
+una comprobacion de compatibilidad con PostgreSQL en un entorno de integracion.

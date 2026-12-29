@@ -1,0 +1,35 @@
+<configuration>
+
+    <!-- Consola: la de Spring Boot, sin cambios -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- FILE: escribe en un fichero y lo va rotando -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+
+        <!-- Fichero en el que se escribe ahora -->
+        <file>logs/app.log</file>
+
+        <!-- Cada línea es un JSON en formato ECS -->
+        <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+            <format>ecs</format>
+            <charset>UTF-8</charset>
+        </encoder>
+
+        <!-- Cuándo se archiva el fichero y cuándo se borran los antiguos -->
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- %d = día, %i = número dentro del día, .gz = comprimido -->
+            <fileNamePattern>logs/app.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>10MB</maxFileSize>      <!-- tamaño máximo antes de rotar -->
+            <maxHistory>7</maxHistory>           <!-- días que se conservan -->
+            <totalSizeCap>200MB</totalSizeCap>   <!-- límite total de los archivados -->
+        </rollingPolicy>
+    </appender>
+
+    <!-- Nivel mínimo INFO, enviado a consola y fichero -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>
