@@ -2,6 +2,7 @@ package com.example.catalog_performance_lab.infraestructure.persistence;
 
 import java.util.Optional;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,7 @@ public class CategoryRepositoryAdapter implements CategoryRepository {
         this.jpaCategoryRepository = jpaCategoryRepository;
     }
 
+    @Cacheable(value = "category", key = "#slug", sync = true)
     @Override
     public Optional<Category> findBySlug(String slug) {
         return jpaCategoryRepository.findBySlug(slug).map(this::toDomain);

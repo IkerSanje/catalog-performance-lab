@@ -6,6 +6,11 @@ public class Category {
     private String name;
     private String slug;
 
+    
+
+    public Category() {
+    }
+
     public Category(Long id, String name, String slug) {
         this.id = id;
         this.name = name;

@@ -6,6 +6,9 @@ public class Product {
     private String name;
     private Category category_id;
 
+    public Product() {
+    }
+
     public Product(Long id, String name, Category category_id) {
         this.id = id;
         this.name = name;

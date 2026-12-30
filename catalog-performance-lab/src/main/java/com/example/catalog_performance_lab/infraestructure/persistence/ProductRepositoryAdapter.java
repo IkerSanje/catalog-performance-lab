@@ -3,6 +3,7 @@ package com.example.catalog_performance_lab.infraestructure.persistence;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,7 @@ public class ProductRepositoryAdapter implements ProductRepository {
         this.jpaProductRepository = jpaProductRepository;
     }
 
+    @Cacheable(value = "products", key = "#id", sync = true)
     @Override
     public Optional<Product> findById(Long id) {
         return jpaProductRepository.findById(id).map(this::toDomain);
@@ -33,6 +35,7 @@ public class ProductRepositoryAdapter implements ProductRepository {
         return new Product(entity.getId(), entity.getName(), category);
     }
 
+    @Cacheable(value = "products", key = "#categoryId + '-' + #page + '-' + #size", sync = true)
     @Override
     public List<Product> findByCategory_Id(Long categoryId, int page, int size) {
         return jpaProductRepository.findByCategory_Id(categoryId, PageRequest.of(page, size, Sort.by("id")))
@@ -40,6 +43,7 @@ public class ProductRepositoryAdapter implements ProductRepository {
                 .map(this::toDomain).toList();
     }
 
+    @Cacheable(value = "products", key = "#page + '-' + #size", sync = true)
     @Override
     public List<Product> findAll(int page, int size) {
         return jpaProductRepository.findAll(PageRequest.of(page, size, Sort.by("id")))
