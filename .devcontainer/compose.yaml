@@ -35,7 +35,7 @@ services:
       - -c
       - log_rotation_size=100MB
       - -c
-      - log_min_duration_statement=5000
+      - log_min_duration_statement=500
       - -c
       - log_lock_waits=on
       - -c
