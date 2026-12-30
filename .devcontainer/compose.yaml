@@ -22,8 +22,27 @@ services:
       POSTGRES_DB: catalog-performance
     ports:
       - "127.0.0.1:5432:5432"
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql-%Y-%m-%d_%H%M%S.log
+      - -c
+      - log_rotation_age=1d
+      - -c
+      - log_rotation_size=100MB
+      - -c
+      - log_min_duration_statement=5000
+      - -c
+      - log_lock_waits=on
+      - -c
+      - deadlock_timeout=5s
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./logs/postgres:/var/log/postgresql
     healthcheck:
       test:
         [

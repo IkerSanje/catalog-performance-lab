@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.catalog_performance_lab.domain.model.Category;
 import com.example.catalog_performance_lab.domain.model.Product;
 import com.example.catalog_performance_lab.domain.persistence.ProductRepository;
 
@@ -27,7 +28,9 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     private Product toDomain(ProductEntity entity) {
-        return new Product(entity.getId(), entity.getName(), entity.getCategory().getId());
+        CategoryEntity categoryEntity = entity.getCategory();
+        Category category = new Category(categoryEntity.getId(), categoryEntity.getName(), categoryEntity.getSlug());
+        return new Product(entity.getId(), entity.getName(), category);
     }
 
     @Override
@@ -35,5 +38,14 @@ public class ProductRepositoryAdapter implements ProductRepository {
         return jpaProductRepository.findByCategory_Id(categoryId, PageRequest.of(page, size, Sort.by("id")))
                 .getContent().stream()
                 .map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<Product> findAll(int page, int size) {
+        return jpaProductRepository.findAll(PageRequest.of(page, size, Sort.by("id")))
+                .getContent()
+                .stream()
+                .map(this::toDomain)
+                .toList();
     }
 }

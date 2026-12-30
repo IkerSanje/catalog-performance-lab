@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.catalog_performance_lab.application.port.in.FindAllProductsUseCase;
 import com.example.catalog_performance_lab.application.port.in.FindProductByCategoryUseCase;
 import com.example.catalog_performance_lab.application.port.in.FindProductByIdUseCase;
 import com.example.catalog_performance_lab.domain.model.Product;
@@ -23,14 +24,24 @@ public class CatalogController {
 
     private final FindProductByIdUseCase findProductByIdUseCase;
     private final FindProductByCategoryUseCase findProductByCategoryUseCase;
+    private final FindAllProductsUseCase findAllProductsUseCase;
     private final int maxPageSize;
 
     public CatalogController(FindProductByIdUseCase findProductByIdUseCase,
-            FindProductByCategoryUseCase findProductByCategoryUseCase,
+            FindProductByCategoryUseCase findProductByCategoryUseCase, FindAllProductsUseCase findAllProductsUseCase,
             @Value("${spring.data.web.pageable.max-page-size:100}") int maxPageSize) {
         this.findProductByIdUseCase = findProductByIdUseCase;
         this.findProductByCategoryUseCase = findProductByCategoryUseCase;
+        this.findAllProductsUseCase = findAllProductsUseCase;
         this.maxPageSize = maxPageSize;
+    }
+
+    @GetMapping("/products")
+    public ResponseEntity<List<Product>> getAllProducts(@RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        logger.debug("Searchig all products, page: {}, page_size: {}", page, size);
+
+        return ResponseEntity.ok(findAllProductsUseCase.findAll(page, size));
     }
 
     @GetMapping("/catalog/{id}")

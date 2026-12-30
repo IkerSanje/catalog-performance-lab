@@ -26,6 +26,23 @@
         </rollingPolicy>
     </appender>
 
+    <appender name="THREAD_DUMP" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/app/thread-dumps.log</file>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/app/thread-dumps.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>7</maxHistory>
+        </rollingPolicy>
+
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="com.example.catalog_performance_lab.infraestructure.monitoring.ThreadDumpMonitor" level="WARN" additivity="false">
+        <appender-ref ref="THREAD_DUMP"/>
+    </logger>
+
     <!-- Nivel mínimo INFO, enviado a consola y fichero -->
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

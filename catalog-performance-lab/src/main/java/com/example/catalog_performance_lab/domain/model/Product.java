@@ -4,15 +4,15 @@ public class Product {
 
     private Long id;
     private String name;
-    private Long category_id;
+    private Category category_id;
 
-    public Product(Long id, String name, Long category_id) {
+    public Product(Long id, String name, Category category_id) {
         this.id = id;
         this.name = name;
         this.category_id = category_id;
     }
 
-    public Product(String name, Long category_id) {
+    public Product(String name, Category category_id) {
         this.name = name;
         this.category_id = category_id;
     }
@@ -33,11 +33,11 @@ public class Product {
         this.name = name;
     }
 
-    public Long getCategory_id() {
+    public Category getCategory_id() {
         return category_id;
     }
 
-    public void setCategory_id(Long category_id) {
+    public void setCategory_id(Category category_id) {
         this.category_id = category_id;
     }
 

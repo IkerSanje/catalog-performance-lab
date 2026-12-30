@@ -159,6 +159,50 @@ k6 run -e DURATION=10s -e PRODUCT_RATE=7 -e CATEGORY_RATE=3 \
 Esta prueba corta no es comparable con la linea base. Ejecuta las pruebas solo
 contra sistemas propios o autorizados; para otro destino configura `BASE_URL`.
 
+## Prueba de estres con k6
+
+`scripts/k6/stress.js` mantiene la mezcla 70/30 y sube la tasa total en
+escalones de 1.000 req/s por minuto (1.000 a 5.000): 10 s de subida y 50 s
+estables por escalon. Despues baja a 1.000 req/s durante 90 s para comprobar la
+recuperacion (unos 6,5 minutos en total). Requiere el mismo `product-ids.txt`.
+
+```sh
+k6 run --summary-export catalog-performance-lab/scripts/k6/stress-summary.json \
+  catalog-performance-lab/scripts/k6/stress.js
+```
+
+El objetivo es encontrar el punto de ruptura, no aprobar. El resumen muestra
+p95, p99 y errores por escalon (`step:1000` ... `step:5000`, `step:recovery`), y
+la prueba se aborta si los errores superan el 10 %. Configurable con `STEP_RATE`,
+`STEPS`, `PRODUCT_MAX_VUS` y `CATEGORY_MAX_VUS`. k6 se ejecuta en la misma
+maquina: si hay iteraciones descartadas con Tomcat y Hikari tranquilos, el
+limite es del generador de carga, no de la API.
+
+## Prueba de pico con k6
+
+`scripts/k6/spike.js` mantiene la mezcla 70/30 durante 3 minutos: 60 s a
+1.000 req/s, subida a 5.000 req/s en 1 s, 29 s de pico, bajada a 1.000 req/s
+en 1 s y 89 s de recuperacion. Requiere el mismo `product-ids.txt`.
+
+```sh
+k6 run --summary-export catalog-performance-lab/scripts/k6/spike-summary.json \
+  catalog-performance-lab/scripts/k6/spike.js
+```
+
+El resumen separa latencias, errores y comprobaciones por fase (`phase:baseline`,
+`phase:spike`, `phase:recovery`); las transiciones se incluyen en `spike`.
+Los objetivos son p95 < 50 ms, p99 < 100 ms, errores y comprobaciones fallidas
+< 1 %, y ninguna iteracion descartada. Incumplirlos marca el resultado como
+fallido sin interrumpir la prueba, salvo si la tasa HTTP de errores acumulada
+alcanza el 10 %: ese umbral puede abortarla a partir de los 30 s, no exige
+30 s consecutivos de errores.
+
+Se preasignan 500 VUs (350/150), ampliables hasta 1.000 (700/300), para reducir
+la creacion de VUs durante el pico. Observa tambien los recursos de k6 y los
+descartes: las latencias solo describen las peticiones que llegaron a lanzarse.
+El trafico programado dura 180 s; las peticiones en curso pueden terminar
+durante el periodo de gracia posterior.
+
 ## Pruebas
 
 Desde el modulo Maven (o desde `/app` en el devcontainer):
