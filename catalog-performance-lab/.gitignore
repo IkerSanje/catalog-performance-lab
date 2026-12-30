@@ -1,5 +1,7 @@
 HELP.md
 target/
+scripts/k6/product-ids.txt
+scripts/k6/*-summary.json
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

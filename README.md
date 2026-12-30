@@ -111,6 +111,54 @@ La carga bloquea temporalmente las escrituras de ambas tablas; ejecutala antes,
 no durante, las mediciones de k6. Al terminar actualiza las estadisticas del
 planificador con `ANALYZE`, sin agregar indices de optimizacion.
 
+## Linea base con k6
+
+`scripts/k6/baseline.js` genera una tasa de llegada constante durante 300
+segundos (5 minutos): 700 peticiones/s a productos por ID y 300 peticiones/s
+a la primera pagina de 20 productos por categoria. Elige aleatoriamente entre
+los IDs exportados y las 100 categorias del conjunto de datos. Estos patrones,
+el equipo, las versiones y la fecha forman parte del escenario: conservalos al
+comparar resultados.
+
+Con el conjunto de datos cargado y la aplicacion arrancada, exporta los IDs
+reales desde PostgreSQL, desde la raiz del repositorio:
+
+```sh
+docker compose -f .devcontainer/compose.yaml exec -T postgresql \
+  psql -U demo -d catalog-performance -v ON_ERROR_STOP=1 -At \
+  -c "SELECT p.id FROM products p JOIN categories c ON c.id = p.category_id WHERE c.slug ~ '^k6-category-[0-9]{3}$' AND p.name ~ '^k6-product-[0-9]{6}$' ORDER BY p.id" \
+  > catalog-performance-lab/scripts/k6/product-ids.txt
+```
+
+Comprueba que el fichero contiene 100.000 IDs antes de empezar. El archivo queda
+local y no se versiona; regeneralos si cambia la base de datos. Si la exportacion
+falla, no uses el archivo resultante.
+
+```sh
+wc -l catalog-performance-lab/scripts/k6/product-ids.txt
+k6 run --summary-export catalog-performance-lab/scripts/k6/baseline-summary.json \
+  catalog-performance-lab/scripts/k6/baseline.js
+```
+
+La prueba tiene objetivos iniciales de p95 inferior a 50 ms, p99 inferior a
+100 ms, errores HTTP y comprobaciones fallidas inferiores al 1 %, y ninguna
+iteracion descartada. Las comprobaciones verifican el ID devuelto o que haya
+20 productos en la pagina. k6 muestra p50 como `med` y guarda el resumen JSON.
+El resumen no guarda la evolucion temporal de CPU ni del pool: recogela en
+paralelo con Actuator u otra herramienta, junto con recursos de PostgreSQL y del
+generador de carga. Los limites de VUs pueden provocar iteraciones descartadas
+si el generador no alcanza la tasa; si ocurre, la prueba no cumple el objetivo.
+
+Antes de ejecutar los 5 minutos, haz una prueba breve de funcionamiento:
+
+```sh
+k6 run -e DURATION=10s -e PRODUCT_RATE=7 -e CATEGORY_RATE=3 \
+  catalog-performance-lab/scripts/k6/baseline.js
+```
+
+Esta prueba corta no es comparable con la linea base. Ejecuta las pruebas solo
+contra sistemas propios o autorizados; para otro destino configura `BASE_URL`.
+
 ## Pruebas
 
 Desde el modulo Maven (o desde `/app` en el devcontainer):
